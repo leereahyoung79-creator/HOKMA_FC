@@ -6,8 +6,7 @@ const TABLES = {
   members: ['id','name','role','status','birth','sex','num','pos','size','phone','guardianName','guardianPhone','guardianAgreedAt','consentAt','salt','hash'],
   events:  ['id','title','date','time','place','due','votes','came','fixed'],
   matches: ['id','date','time','home','opp','us','them','scorers'],
-  money:   ['id','date','type','label','amount'],
-  dues:    ['key'],
+  money:   ['id','date','type','label','amount','member'],
   notices: ['id','date','text'],
   sessions:['token','member','expires'],
   settings:['key','value']
@@ -93,6 +92,8 @@ function write_(name, list) {
     return /^[=+\-@']/.test(x) ? "'" + x : x; // 시트 수식으로 실행되지 않게
   }));
   const old = sh.getLastRow();
+  // 나중에 추가된 member 칸: 다시 setup() 을 하지 않아도 되게 여기서 준비
+  if (name === 'money') { sh.getRange(1, 6, sh.getMaxRows(), 1).setNumberFormat('@'); sh.getRange(1, 6).setValues([['member']]); }
   if (rows.length) sh.getRange(2, 1, rows.length, cols.length).setValues(rows);
   if (old > rows.length + 1) sh.getRange(rows.length + 2, 1, old - rows.length - 1, cols.length).clearContent();
 }
@@ -125,7 +126,7 @@ function profile_(m, v) {
   m.sex = oneOf_(v.sex, ['남', '여']) || fail_('성별을 선택해 주세요.');
   m.num = clean_(v.num, 2).replace(/\D/g, '');
   m.pos = oneOf_(v.pos, ['GK', 'DF', 'MF', 'FW']);
-  m.size = oneOf_(v.size, ['S', 'M', 'L', 'XL', '2XL', '3XL']);
+  m.size = oneOf_(v.size, ['S', 'M', 'L', 'XL', '2XL','3XL','4XL','5XL']);
   m.phone = clean_(v.phone, 20);
 }
 
@@ -143,6 +144,28 @@ function who_(token) {
 }
 function dropSessions_(memberId) { write_('sessions', read_('sessions').filter(s => s.member !== memberId)); }
 
+/* ── 연회비 ── */
+const DEFAULT_FEE = 100000;
+const DUES_FREE_AGE = 19; // 만 나이가 이 값 이하면 면제 (사람별 금액을 정하면 그 금액)
+const won_ = x => Math.max(0, Math.min(1e8, Math.round(Number(x) || 0)));
+function setSetting_(key, value) {
+  const list = read_('settings').filter(x => x.key !== key);
+  if (value !== '') list.push({ key: key, value: String(value) });
+  write_('settings', list);
+}
+function dues_(members) {
+  const y = today_().slice(0, 4), set = {}, paid = {}, out = {};
+  read_('settings').forEach(x => set[x.key] = x.value);
+  read_('money').forEach(x => { if (x.member && x.type === 'in' && x.date.slice(0, 4) === y) paid[x.member] = (paid[x.member] || 0) + x.amount; });
+  const annual = set['fee:' + y] ? Number(set['fee:' + y]) : DEFAULT_FEE;
+  members.forEach(m => {
+    const own = set['fee:' + y + ':' + m.id];
+    const fee = own ? Number(own) : (m.birth && age_(m.birth) <= DUES_FREE_AGE ? 0 : annual);
+    out[m.id] = { fee: fee, paid: paid[m.id] || 0, own: !!own };
+  });
+  return { fee: annual, list: out };
+}
+
 /* 역할에 따라 보내는 정보를 걸러 냅니다 */
 function state_(me) {
   const mgr = isManager_(me);
@@ -152,13 +175,12 @@ function state_(me) {
     if (mgr && m.guardianName) o.guardian = { name: m.guardianName, phone: m.guardianPhone, agreedAt: m.guardianAgreedAt };
     return o;
   });
-  const dues = {};
-  if (mgr) read_('dues').forEach(d => dues[d.key] = true);
+  const d = dues_(read_('members').filter(m => m.status !== 'pending' && (mgr || m.id === me.id)));
   return {
     me: me.id, members: members,
     events: read_('events').map(e => ({ id: e.id, title: e.title, date: e.date, time: e.time, place: e.place, due: e.due, votes: e.votes || {}, came: e.came || {}, fixed: e.fixed, closed: false, attendees: [] })),
     matches: read_('matches').map(m => ({ id: m.id, date: m.date, time: m.time, home: m.home, opp: m.opp, us: m.us, them: m.them, scorers: m.scorers || {} })),
-    money: mgr ? read_('money') : [], dues: dues, notices: read_('notices')
+    money: mgr ? read_('money') : [], dues: d.list, fee: d.fee, notices: read_('notices')
   };
 }
 
@@ -299,17 +321,28 @@ function handle_(action, token, a) {
     case 'saveMoney': {
       need(mgr);
       if (!isDate_(a.date)) fail_('날짜를 확인해 주세요.');
-      upsert('money', { date: a.date, type: oneOf_(a.type, ['in', 'out']) || 'in', label: clean_(a.label) || fail_('내용을 입력해 주세요.'), amount: Math.abs(Math.round(Number(a.amount) || 0)) });
+      const type = oneOf_(a.type, ['in', 'out']) || 'in', amount = Math.abs(Math.round(Number(a.amount) || 0));
+      let label = clean_(a.label), member = type === 'in' ? clean_(a.member, 20) : '';
+      if (member) {
+        const m = read_('members').filter(x => x.id === member)[0];
+        const old = a.id && read_('money').filter(x => x.id === a.id)[0];
+        if (m) label = '회비 · ' + m.name;
+        else if (old && old.member === member) label = old.label; // 탈퇴한 사람의 옛 내역
+        else fail_('회원을 선택해 주세요.');
+        if (!amount) fail_('금액을 입력해 주세요.');
+      }
+      upsert('money', { date: a.date, type: type, label: label || fail_('내용을 입력해 주세요.'), amount: amount, member: member });
+      break;
+    }
+    case 'fee': need(mgr); setSetting_('fee:' + today_().slice(0, 4), won_(a.amount) || fail_('금액을 입력해 주세요.')); break;
+    case 'memberFee': {
+      need(mgr);
+      const m = find(read_('members'), a.id), x = clean_(a.amount, 10);
+      // 빈칸이면 기본 금액, 0 이면 면제
+      setSetting_('fee:' + today_().slice(0, 4) + ':' + m.id, x === '' ? '' : String(won_(x)));
       break;
     }
     case 'delMoney': need(mgr); drop('money', a.id); break;
-    case 'due': {
-      need(mgr);
-      const key = clean_(a.key, 30), list = read_('dues'), rest = list.filter(d => d.key !== key);
-      if (rest.length === list.length) rest.push({ key: key });
-      write_('dues', rest);
-      break;
-    }
     case 'saveNotice': {
       need(mgr);
       const text = clean_(a.text, 1000) || fail_('내용을 입력해 주세요.');

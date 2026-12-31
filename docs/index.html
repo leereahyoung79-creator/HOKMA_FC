@@ -1,5 +1,42 @@
 <!DOCTYPE html>
+<html lang="ko">
+<head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>HOKMA FC</title>
-<meta http-equiv="refresh" content="0; url=https://script.google.com/macros/s/AKfycbxJY9wW-gdL6_xq97P6avHqY9mFjo__Ldn6DsPfyzGJYOu_fzey943Qhk_NeeuwTMEd/exec">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#101012">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HOKMA FC">
+<style>
+html,body{margin:0;height:100%;background:#101012;font-family:sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);box-sizing:border-box}
+#bar{display:flex;gap:8px;align-items:center;padding:8px 12px;color:#fff;font-size:14px}
+#bar[hidden],#go[hidden]{display:none}
+#bar span{flex:1}
+button{border:0;border-radius:8px;padding:8px 12px;font-weight:700;background:#333;color:#fff}
+#go{background:#dca750;color:#111}
+iframe{flex:1;width:100%;border:0}
+</style>
+</head>
+<body>
+<div id="bar" hidden><span id="msg"></span><button id="go" hidden>설치</button><button id="x" aria-label="닫기">✕</button></div>
+<iframe src="https://script.google.com/macros/s/AKfycbxJY9wW-gdL6_xq97P6avHqY9mFjo__Ldn6DsPfyzGJYOu_fzey943Qhk_NeeuwTMEd/exec" title="HOKMA FC" allow="autoplay"></iframe>
+<script>
+const $=id=>document.getElementById(id);
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const ua=navigator.userAgent;
+let ask=null;
+function show(text,button){if(installed)return;$('msg').textContent=text;$('go').hidden=!button;$('bar').hidden=false}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;show('HOKMA FC를 앱으로 설치하세요',true)});
+addEventListener('appinstalled',()=>$('bar').hidden=true);
+$('go').onclick=async()=>{$('bar').hidden=true;await ask.prompt()};
+$('x').onclick=()=>$('bar').hidden=true;
+if(/KAKAOTALK|NAVER|Instagram|FBAN/i.test(ua))show('설치하려면 Chrome이나 Safari에서 열어 주세요',false);
+else if(/iPhone|iPad|iPod/.test(ua))show('설치: Safari의 공유 버튼 → 홈 화면에 추가',false);
+</script>
+</body>
+</html>
