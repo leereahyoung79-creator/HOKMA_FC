@@ -10,6 +10,7 @@
 :root{--bg:#0c0c0d;--card:#18181b;--line:#2c2a25;--gold:#dca750;--light:#f1e2aa;--text:#f3f1ea;--mute:#9a968c;--red:#e06a5a;--green:#6fbf8a}
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
+.has-admin .admin-only{display:none}
 body{background:var(--bg);color:var(--text);font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-tap-highlight-color:transparent}
 #app{max-width:480px;margin:0 auto;padding:16px 16px 110px}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -255,7 +256,7 @@ const views={
     <label>등번호</label><input name="num" type="number" min="0" max="99">
     <label>포지션</label><select name="pos">${options(POS,'')}</select>
     <label>유니폼 사이즈</label><select name="size">${options(SIZE,'')}</select>
-    <label>관리자 코드 (첫 관리자만)</label><input name="adminCode" autocapitalize="characters">
+    <div class="admin-only"><label>관리자 코드 (첫 관리자만)</label><input name="adminCode" autocapitalize="characters"></div>
     <h2>개인정보 수집·이용 동의</h2><p class="mute" style="color:#fff">· 항목: 이름, 생년월일, 성별, 비밀번호 (선택: 등번호, 포지션, 유니폼 사이즈, 전화번호)<br>· 목적: 팀 회원·일정·출석·경기·회비 관리<br>· 기간: 탈퇴할 때까지 (경기·일정 기록의 참여 표시는 이름 없이 남아요)<br>· 동의하지 않으면 가입할 수 없어요.</p>
     <label style="display:flex;gap:10px;align-items:center;color:#fff;font-size:15px"><input name="agree" type="checkbox" required style="width:20px;height:20px;flex:none">동의합니다 *</label>
     <p class="mute" id="msg" style="margin-top:8px"></p>
@@ -473,6 +474,7 @@ function moneyForm(x){
     v=>act('saveMoney',{id:x?.id,...v}),x&&(()=>act('delMoney',{id:x.id})));
 }
 $('#music').onclick=toggleMusic;
+call('info').then(r=>document.body.classList.toggle('has-admin',!!r.hasAdmin)).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)player.pause();else{play();refresh()}});
 view=token?'home':'login';
 loadMusic();
