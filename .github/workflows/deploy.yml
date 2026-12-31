@@ -1,0 +1,26 @@
+name: 앱 자동 반영
+on:
+  push:
+    branches: [main]
+    paths: [Code.gs, Index.html, appsscript.json]
+  workflow_dispatch:
+concurrency: deploy
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @google/clasp@3
+      - name: 구글 로그인 정보 준비
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          test -n "$CLASPRC_JSON" || { echo "CLASPRC_JSON 비밀값이 없습니다"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+      - run: clasp push -f
+      - run: clasp deploy -i AKfycbxJY9wW-gdL6_xq97P6avHqY9mFjo__Ldn6DsPfyzGJYOu_fzey943Qhk_NeeuwTMEd -d "GitHub 자동 반영"
