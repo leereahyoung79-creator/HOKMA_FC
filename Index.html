@@ -282,10 +282,10 @@ const views={
     ${D.members.filter(m=>m.status==='pending').map(m=>`<div class="card"><b>${esc(m.name)}</b> <span class="mute">만 14세 미만 · 승인 대기</span><div class="mute" style="margin:6px 0">보호자 ${esc(m.guardian?.name)} ${esc(m.guardian?.phone)}<br>보호자께 전화로 동의를 확인한 뒤 승인하세요.</div><button class="sm gold" data-approve="${m.id}">보호자 확인 완료</button></div>`).join('')}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start;word-break:keep-all">${[['남','#2f6fed'],['여','#e0568a']].map(([k,t])=>{const list=D.members.filter(m=>(m.sex||'남')===k);return`<div style="min-width:0"><h2 style="margin-top:0;text-align:center;font-size:24px" aria-label="${k} ${list.length}명">${shirt(t)} ${list.length}명</h2>${list.map(m=>{const s=stats(m.id);return`<div class="card" data-edit-m="${m.id}" style="padding:12px;overflow-wrap:anywhere"><b>${esc(m.name)}</b>${m.role&&m.role!=='member'?` <span class="mute">${ROLE[m.role]}</span>`:''}<div class="mute" style="margin-top:4px">${m.num!==undefined&&m.num!==''?'No.'+esc(m.num):'번호 미정'} · ${esc(m.pos||'포지션 미정')}<br>유니폼 ${esc(m.size||'미정')}<br>${esc(m.phone||'전화번호 없음')}<br>${esc(m.birth||'')}<br>참석 ${s.cnt}회 · ${s.rate}%${m.guardian?`<br>보호자 ${esc(m.guardian.name)}<br>${esc(m.guardian.phone)}<br>동의 ${esc(m.guardian.agreedAt)}`:''}</div></div>`}).join('')||'<div class="card mute" style="text-align:center">없음</div>'}</div>`}).join('')}</div>`},
   attend(){return`<h1>출석 현황</h1><div class="card">${D.members.filter(m=>m.status!=='pending').map(m=>[m,stats(m.id)]).sort((a,b)=>b[1].rate-a[1].rate).map(([m,s])=>`<div class="item between"><b>${esc(m.name)}</b><span class="mute">${s.cnt}회 · ${s.rate}%</span></div>`).join('')}</div>`},
-  money(){const list=D.members.filter(m=>D.dues[m.id]),ds=list.map(m=>D.dues[m.id]);
+  money(){const y=pickedYear(),Y=D.dues[y],list=D.members.filter(m=>Y.list[m.id]),ds=list.map(m=>Y.list[m.id]);
     return`<h1>운영비</h1><div class="card"><div class="mute">현재 잔액</div><h1 style="margin:0">${won(balance())}</h1></div><button class="gold" id="addMoney" style="width:100%">수입 · 지출 입력</button>
-    <h2>${today().slice(0,4)}년 회비</h2><div class="card"><div class="between"><span class="mute">연회비 (1인)</span><button class="sm" id="setFee">금액 변경</button></div><h1>${money(D.fee)}</h1><div class="between"><span style="color:var(--green)">걷힌 돈 ${money(ds.reduce((a,d)=>a+d.paid,0))}</span><span style="color:var(--red)">남은 돈 ${money(ds.reduce((a,d)=>a+Math.max(0,d.fee-d.paid),0))}</span></div></div>
-    <div class="card">${list.map(m=>{const d=D.dues[m.id];return`<div class="item between"><span><b>${esc(m.name)}</b><br><span class="mute">${d.fee?money(d.paid)+' / '+money(d.fee):'만 19세 이하 등'}</span></span><span>${dueBadge(d)} <button class="sm" data-pay="${m.id}" style="margin-left:6px">입금</button></span></div>`}).join('')}</div>
+    <div class="between" style="margin:18px 0 8px"><button class="sm" data-year="-1" aria-label="이전 해" ${D.dues[+y-1]?'':'disabled style="opacity:.3"'}>◀</button><h2 style="margin:0">${y}년 회비</h2><button class="sm" data-year="1" aria-label="다음 해" ${D.dues[+y+1]?'':'disabled style="opacity:.3"'}>▶</button></div><div class="card"><div class="between"><span class="mute">연회비 (1인)</span><button class="sm" id="setFee">금액 변경</button></div><h1>${money(Y.fee)}</h1><div class="between"><span style="color:var(--green)">걷힌 돈 ${money(ds.reduce((a,d)=>a+d.paid,0))}</span><span style="color:var(--red)">남은 돈 ${money(ds.reduce((a,d)=>a+Math.max(0,d.fee-d.paid),0))}</span></div></div>
+    <div class="card">${list.map(m=>{const d=Y.list[m.id];return`<div class="item between"><span><b>${esc(m.name)}</b><br><span class="mute">${d.fee?money(d.paid)+' / '+money(d.fee):'낼 금액 없음'}</span></span><span>${dueBadge(d)} <button class="sm" data-pay="${m.id}" style="margin-left:6px">입금</button></span></div>`}).join('')}</div>
     <h2>내역 · 기간 설정</h2><div class="card"><div class="row"><input type="date" data-period="from" value="${period.from}" aria-label="시작일"><span style="flex:0">~</span><input type="date" data-period="to" value="${period.to}" aria-label="종료일"></div>
     <div class="between" style="margin:10px 0"><span style="color:var(--green)">수입 ${won(total(D.money.filter(inPeriod),'in'))}</span><span style="color:var(--red)">지출 ${won(total(D.money.filter(inPeriod),'out'))}</span></div>
     <div class="row"><button class="sm" id="allPeriod">전체 기간</button><button class="sm gold" id="excel">엑셀 다운로드</button></div><div class="mute" id="xmsg" style="margin-top:6px"></div></div><div class="card">${D.money.filter(inPeriod).sort(byDate).reverse().map(x=>`<div class="item between" data-edit-money="${x.id}"><span>${esc(x.label)}<br><span class="mute">${fmtDate(x.date)}</span></span><b style="color:var(--${x.type==='in'?'green':'red'})">${x.type==='in'?'+':'-'}${won(x.amount)}</b></div>`).join('')||'<span class="mute">내역이 없습니다</span>'}</div>`},
@@ -397,6 +397,7 @@ document.addEventListener('click',e=>{
   if(d.status)return voteStatus(D.events.find(x=>x.id===d.status));
   if(d.vote){const[id,k]=d.vote.split(':');return act('vote',{id,v:k})}
   if(d.pay)return payForm(d.pay);
+  if(d.year){feeYear=String(+pickedYear()+ +d.year);return render()}
   if(d.approve)return act('approve',{id:d.approve});
   if(d.delmatch){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='한 번 더 누르면 삭제';return}return act('delMatch',{id:d.delmatch})}
   if(d.size){D.size=+d.size;formation(Object.keys(curSet())[0]);return render()}
@@ -413,7 +414,7 @@ document.addEventListener('click',e=>{
     case'addM':editMember();break;
     case'addEv':editEvent();break;
     case'addMoney':moneyForm();break;
-    case'setFee':form(today().slice(0,4)+'년 연회비',[{k:'a',l:'1인당 금액 (원)',t:'number',v:D.fee,req:1}],v=>act('fee',{amount:v.a}));break;
+    case'setFee':form(pickedYear()+'년 연회비',[{k:'a',l:'1인당 금액 (원)',t:'number',v:D.dues[pickedYear()].fee,req:1}],v=>act('fee',{amount:v.a,year:pickedYear()}));break;
     case'allPeriod':period={from:'',to:''};render();break;
     case'excel':excel();break;
     case'addN':form('공지 쓰기',[{k:'text',l:'내용',req:1}],v=>act('saveNotice',{text:v.text}));break;
@@ -473,41 +474,46 @@ async function excel(){
 function moneyForm(x){
   const CATS=['회비','간식비','회식비','대관비'];
   const cat=!x?'회비':x.member?'회비':CATS.includes(x.label)?x.label:'_';
+  const years=Object.keys(D.dues).map(y=>[y,y+'년']);
+  if(x?.year&&!D.dues[x.year])years.unshift([x.year,x.year+'년']);
   const who=D.members.filter(m=>m.status!=='pending').map(m=>[m.id,m.name]);
-  if(x?.member&&!who.some(w=>w[0]===x.member))who.push([x.member,x.label.replace('회비 · ','')+' (탈퇴)']);
+  if(x?.member&&!who.some(w=>w[0]===x.member))who.push([x.member,x.label.replace(/^.*회비 · /,'')+' (탈퇴)']);
   form(x?'내역 수정':'수입 · 지출 입력',[
     {k:'type',l:'구분',v:x?.type||'in',opts:[['in','수입'],['out','지출']]},
     {k:'date',l:'날짜',t:'date',v:x?.date||today(),req:1},
     {k:'cat',l:'내용',v:cat,opts:[...CATS.map(c=>[c,c]),['_','직접 입력']]},
     {k:'text',l:'내용 직접 입력',v:cat==='_'?x.label:''},
     {k:'member',l:'회비 낸 사람',v:x?.member||'',opts:[['','선택하세요'],...who]},
+    {k:'year',l:'몇 년 회비',v:x?.year||pickedYear(),opts:years},
     {k:'amount',l:'금액 (원)',t:'number',v:x?.amount,req:1}],
-    v=>{const due=v.cat==='회비'&&v.type==='in';act('saveMoney',{id:x?.id,date:v.date,type:v.type,amount:v.amount,label:v.cat==='_'?v.text:v.cat,member:due?v.member:''})},
+    v=>{const due=v.cat==='회비'&&v.type==='in';act('saveMoney',{id:x?.id,date:v.date,type:v.type,amount:v.amount,label:v.cat==='_'?v.text:v.cat,member:due?v.member:'',year:due?v.year:''})},
     x&&(()=>act('delMoney',{id:x.id})));
   const el=n=>dlg.querySelector(`[name=${n}]`);
   const show=(n,on)=>{const e=el(n);e.hidden=e.previousElementSibling.hidden=!on;e.required=on};
-  const sync=()=>{show('text',el('cat').value==='_');show('member',el('cat').value==='회비'&&el('type').value==='in')};
+  const sync=()=>{show('text',el('cat').value==='_');const due=el('cat').value==='회비'&&el('type').value==='in';show('member',due);show('year',due)};
   el('cat').onchange=el('type').onchange=sync;sync();
 }
 /* ───── 연회비 ───── */
+let feeYear='';
+const pickedYear=()=>D.dues[feeYear]?feeYear:D.year;
 const money=n=>n&&n%10000===0?(n/10000).toLocaleString('ko-KR')+'만원':won(n);
 const pill=(c,t)=>`<span style="display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:${c};color:#fff">${t}</span>`;
 const dueColor=d=>!d.fee?'#777':d.paid>=d.fee?'#2f7d4f':d.paid?'#a87716':'#c24b40';
 const dueBadge=d=>pill(dueColor(d),!d.fee?'회비 면제':d.paid>=d.fee?'완납 ✓':money(d.fee-d.paid)+' 남음');
 function dueRow(id){
-  const d=D.dues[id];if(!d)return'';
-  return`<div style="margin-top:12px;padding-top:12px;border-top:1px solid #fff2"><div class="between"><b>${today().slice(0,4)}년 회비</b>${dueBadge(d)}</div>${d.fee?`<div style="height:8px;border-radius:9px;background:#fff2;margin:10px 0 6px"><div style="width:${Math.min(100,d.paid/d.fee*100)}%;height:8px;border-radius:9px;background:${dueColor(d)}"></div></div><div class="between mute"><span>${money(d.paid)} 냄</span><span>연회비 ${money(d.fee)}</span></div>`:''}</div>`;
+  const d=D.dues[D.year]?.list[id];if(!d)return'';
+  return`<div style="margin-top:12px;padding-top:12px;border-top:1px solid #fff2"><div class="between"><b>${D.year}년 회비</b>${dueBadge(d)}</div>${d.fee?`<div style="height:8px;border-radius:9px;background:#fff2;margin:10px 0 6px"><div style="width:${Math.min(100,d.paid/d.fee*100)}%;height:8px;border-radius:9px;background:${dueColor(d)}"></div></div><div class="between mute"><span>${money(d.paid)} 냄</span><span>연회비 ${money(d.fee)}</span></div>`:''}</div>`;
 }
 function payForm(id){
-  const d=D.dues[id],left=Math.max(0,d.fee-d.paid),hist=D.money.filter(x=>x.member===id&&x.date.startsWith(today().slice(0,4))).sort(byDate);
-  dlg.innerHTML=`<form><h1>${esc(name(id))} · 회비 입금</h1><div class="mute">${d.fee?(left?'남은 금액 '+money(left):'완납'):'회비 면제'}</div>
+  const y=pickedYear(),d=D.dues[y].list[id],left=Math.max(0,d.fee-d.paid),hist=D.money.filter(x=>x.member===id&&(x.year||x.date.slice(0,4))===y).sort(byDate);
+  dlg.innerHTML=`<form><h1>${esc(name(id))} · ${y}년 회비 입금</h1><div class="mute">${d.fee?(left?'남은 금액 '+money(left):'완납'):'회비 면제'}</div>
     <label>금액 (원)</label><input name="amount" type="number" min="1" value="${left||''}" required><label>받은 날짜</label><input name="date" type="date" value="${today()}" required>
     <div class="row" style="margin-top:16px"><button type="button" id="no">닫기</button><button class="gold">저장</button></div>
     <h2>납부 내역</h2>${hist.map(x=>`<div class="item between"><span>${x.date}</span><span>${won(x.amount)}</span></div>`).join('')||'<div class="mute">아직 없습니다</div>'}
-    <p class="mute" style="margin:8px 0">저장하면 운영비 수입에도 반영됩니다. 잘못 적은 것은 운영비 내역에서 눌러 고치세요.</p><button type="button" id="own" class="sm" style="width:100%">이 사람의 올해 회비 금액 바꾸기</button></form>`;
-  dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));dlg.close();act('saveMoney',{type:'in',member:id,date:v.date,amount:v.amount})};
+    <p class="mute" style="margin:8px 0">저장하면 운영비 수입에도 반영됩니다. 잘못 적은 것은 운영비 내역에서 눌러 고치세요.</p><button type="button" id="own" class="sm" style="width:100%">이 사람의 ${y}년 회비 금액 바꾸기</button></form>`;
+  dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));dlg.close();act('saveMoney',{type:'in',member:id,date:v.date,amount:v.amount,year:y})};
   $('#no').onclick=()=>dlg.close();
-  $('#own').onclick=()=>{dlg.close();form(name(id)+' · 올해 회비',[{k:'a',l:'금액 (원) · 0은 면제, 빈칸은 기본 금액',t:'number',v:d.own?d.fee:''}],v=>act('memberFee',{id,amount:v.a}))};
+  $('#own').onclick=()=>{dlg.close();form(name(id)+' · '+y+'년 회비',[{k:'a',l:'금액 (원) · 0은 면제, 빈칸은 기본 금액',t:'number',v:d.own?d.fee:''}],v=>act('memberFee',{id,amount:v.a,year:y}))};
   dlg.showModal();
 }
 $('#music').onclick=toggleMusic;
