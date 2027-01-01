@@ -4,7 +4,7 @@ const TZ = 'Asia/Seoul';
 const MUSIC = 'HOKMA FC 음악'; // 내 드라이브의 이 폴더에 넣은 mp3 가 배경음악이 됩니다
 const TABLES = {
   members: ['id','name','role','status','birth','sex','num','pos','size','phone','guardianName','guardianPhone','guardianAgreedAt','consentAt','salt','hash'],
-  events:  ['id','title','date','time','place','due','votes','came','fixed'],
+  events:  ['id','title','date','time','place','due','votes','came','fixed','created'],
   matches: ['id','date','time','home','opp','us','them','scorers'],
   money:   ['id','date','type','label','amount','member','year'],
   notices: ['id','date','text'],
@@ -94,6 +94,7 @@ function write_(name, list) {
   const old = sh.getLastRow();
   // 나중에 추가된 member 칸: 다시 setup() 을 하지 않아도 되게 여기서 준비
   if (name === 'money') { sh.getRange(1, 6, sh.getMaxRows(), 2).setNumberFormat('@'); sh.getRange(1, 6, 1, 2).setValues([['member', 'year']]); }
+  if (name === 'events') { sh.getRange(1, 10, sh.getMaxRows(), 1).setNumberFormat('@'); sh.getRange(1, 10, 1, 1).setValues([['created']]); }
   if (rows.length) sh.getRange(2, 1, rows.length, cols.length).setValues(rows);
   if (old > rows.length + 1) sh.getRange(rows.length + 2, 1, old - rows.length - 1, cols.length).clearContent();
 }
@@ -125,7 +126,7 @@ function profile_(m, v) {
   m.birth = birth;
   m.sex = oneOf_(v.sex, ['남', '여']) || fail_('성별을 선택해 주세요.');
   m.num = clean_(v.num, 2).replace(/\D/g, '');
-  m.pos = oneOf_(v.pos, ['GK', 'DF', 'MF', 'FW']);
+  m.pos = oneOf_(v.pos, ['GK', 'CB', 'LB', 'RB', 'WB', 'DF', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'MF', 'ST', 'CF', 'LW', 'RW', 'FW']);
   m.size = oneOf_(v.size, ['S', 'M', 'L', 'XL', '2XL','3XL','4XL','5XL']);
   m.phone = clean_(v.phone, 20);
 }
@@ -185,7 +186,7 @@ function state_(me) {
   const d = duesYears_(read_('members').filter(m => m.status !== 'pending' && (mgr || m.id === me.id)));
   return {
     me: me.id, members: members,
-    events: read_('events').map(e => ({ id: e.id, title: e.title, date: e.date, time: e.time, place: e.place, due: e.due, votes: e.votes || {}, came: e.came || {}, fixed: e.fixed, closed: false, attendees: [] })),
+    events: read_('events').map(e => ({ id: e.id, title: e.title, date: e.date, time: e.time, place: e.place, due: e.due, votes: e.votes || {}, came: e.came || {}, fixed: e.fixed, created: e.created, closed: false, attendees: [] })),
     matches: read_('matches').map(m => ({ id: m.id, date: m.date, time: m.time, home: m.home, opp: m.opp, us: m.us, them: m.them, scorers: m.scorers || {} })),
     money: mgr ? read_('money') : [], dues: d, year: today_().slice(0, 4), notices: read_('notices')
   };
@@ -257,7 +258,7 @@ function handle_(action, token, a) {
     case 'saveEvent': {
       need(mgr);
       if (!isDate_(a.date)) fail_('날짜를 확인해 주세요.');
-      upsert('events', { title: clean_(a.title) || fail_('제목을 입력해 주세요.'), date: a.date, time: clean_(a.time, 5), place: clean_(a.place), due: clean_(a.due, 16) });
+      upsert('events', { title: clean_(a.title) || fail_('제목을 입력해 주세요.'), date: a.date, time: clean_(a.time, 5), place: clean_(a.place), due: clean_(a.due, 16), ...(a.id ? {} : { created: today_() }) });
       break;
     }
     case 'delEvent': need(mgr); drop('events', a.id); break;
